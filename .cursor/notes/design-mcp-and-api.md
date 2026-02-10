@@ -27,6 +27,5 @@ Cursor can use a local MCP service “in” Obsidian by connecting via **SSE** t
 ## Next steps
 
 - [ ] Decide: extend upstream Local REST API vs fork.
-- [ ] Implement rename + tags endpoints (REST or plugin-only).
-- [ ] Implement MCP layer: wrapper (stdio) and/or plugin-hosted SSE.
-- [ ] Document `~/.cursor/mcp.json` snippet for this server.
+- [x] Implement MCP inside Obsidian (Option B): plugin hosts MCP-over-SSE; exposes vault, files, rename, tags, backlinks, search, etc. See `plugin/` and `docs/CURSOR-MCP-CONFIG.md`.
+- [ ] (Optional) MCP wrapper (stdio) around REST if desired.

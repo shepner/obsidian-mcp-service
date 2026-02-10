@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-mcp",
+  "name": "Obsidian MCP Service",
+  "version": "0.1.0",
+  "minAppVersion": "1.0.0",
+  "description": "Expose Obsidian as MCP tools over SSE so Cursor (and other MCP clients) can use the vault, metadata, and file operations directly.",
+  "author": "Obsidian MCP Service",
+  "isDesktopOnly": true
+}

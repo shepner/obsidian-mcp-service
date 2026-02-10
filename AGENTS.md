@@ -1,6 +1,6 @@
 # Cursor agent in this project
 
-This is the **obsidian-cursor-bridge** project. Cursor is expected to **document and improve its own workflows** here.
+This is the **Obsidian MCP Service** project. Cursor is expected to **document and improve its own workflows** here.
 
 ## How the agent should work
 

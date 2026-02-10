@@ -1,8 +1,8 @@
-# Obsidian–Cursor Bridge
+# Obsidian MCP Service
 
-Give Cursor programmatic access to Obsidian’s built-in functionality (rename-with-link-update, tag index, etc.) so the agent can use Obsidian as the source of truth instead of reimplementing logic in scripts.
+Run an **MCP server inside Obsidian** so tools (like Cursor) can use Obsidian’s built-in functionality—rename-with-link-update, tag index, backlinks, search, etc.—directly, without custom REST wrappers or helper scripts.
 
-This project expands on **Option 2** (extend Local REST API) and addresses the “how does Cursor talk to the API?” question via **MCP**.
+This project implements the “**MCP inside Obsidian**” topology: an Obsidian plugin that exposes the vault as MCP tools over HTTP + SSE.
 
 ## Goals
 
@@ -10,60 +10,31 @@ This project expands on **Option 2** (extend Local REST API) and addresses the �
 - **Use Obsidian’s index** (tags, backlinks, etc.) instead of re-scanning the vault in Cursor or helpers.
 - **Expose this to Cursor** in a way the agent can use natively—i.e. as **tools**, not as “run a script that curls something.”
 
-## Option 2 and the API Problem
+## Architecture (MCP inside Obsidian)
 
-**Option 2** is to extend [obsidian-local-rest-api](https://github.com/coddingtonbear/obsidian-local-rest-api) (or a fork) with endpoints such as:
+**MCP (Model Context Protocol)** lets tools like Cursor connect to external capabilities as **tools** instead of raw HTTP. This project implements that by embedding the MCP server in Obsidian:
 
-- `PATCH /vault/{filename}` with body `{"renameTo": "new/path.md"}` → `app.fileManager.renameFile(...)`
-- `GET /tags` → `app.metadataCache.getTags()` (and optionally “notes by tag”)
+- An Obsidian plugin runs an **HTTP + SSE MCP server** alongside the vault.
+- Cursor (or any MCP client) connects over SSE and sees Obsidian as a set of named tools.
+- No separate REST plugin or helper processes are required.
 
-That gives Obsidian the ability to do the right thing; the remaining problem is **how Cursor uses that API**:
+Cursor (and other MCP clients) can talk to the server via:
 
-- Cursor doesn’t have a built-in “call local REST API” as a first-class action. The agent would have to run a terminal command (e.g. `curl`) or a helper script every time it wants to rename or query tags. That’s brittle and doesn’t feel like “Cursor using Obsidian.”
-- We want Cursor to see **tools** (e.g. “rename this note,” “list notes with this tag”) that it can invoke directly.
+1. **SSE (HTTP)** — Connect to a URL in MCP config; the server exposes MCP messages over SSE + POST.
+2. (Optionally, in other deployments) **stdio** — Not used in this repo; here we focus on the SSE transport that lets Obsidian host the server itself.
 
-## MCP as the Solution
+When Obsidian is running with this plugin enabled, the MCP client can call tools such as `file_rename`, `tags_list`, `backlinks_get`, etc. When Obsidian is closed, those tools are simply unavailable.
 
-**MCP (Model Context Protocol)** is exactly this use case: it lets Cursor connect to external capabilities as **tools**. Cursor has first-class MCP support (stdio and SSE); the agent sees tools by name and can call them without the user writing curl or Python.
+## Implemented: MCP inside Obsidian (Option B)
 
-Two ways to wire this up:
+An **Obsidian MCP Server** plugin is implemented in this repo. It runs an MCP-over-SSE server inside Obsidian and exposes Obsidian’s vault, metadata, and file operations as MCP tools.
 
-| Approach | Description | Cursor sees |
-|----------|-------------|-------------|
-| **A. MCP wrapper around REST** | Extend Local REST API (Option 2). Run a separate MCP server (e.g. Node/Python) that Cursor starts via stdio; that server exposes tools that call the Obsidian REST API. | Tools like `rename_obsidian_file`, `get_obsidian_tags`. |
-| **B. MCP inside Obsidian** | An Obsidian plugin hosts an MCP server (HTTP/SSE) that uses the Obsidian API directly (no REST in the middle). When Obsidian starts, the plugin starts the server on a port. Cursor connects to that URL. | Same tools; one less moving part, server only runs when Obsidian is open. |
+- **Plugin source:** [`plugin/`](plugin/) (TypeScript; build with `npm run build` in `plugin/`).
+- **Cursor config:** Add the MCP server URL to Cursor so the agent can use the tools. See [docs/CURSOR-MCP-CONFIG.md](docs/CURSOR-MCP-CONFIG.md).
+- **Test vault:** A [Test Vault](Test%20Vault/Test%20Vault/) is set up with the plugin installed. Open that folder as a vault in Obsidian, enable the **Obsidian MCP Server** community plugin, then reload. The server listens on `http://127.0.0.1:27124/sse`.
+- **Verify:** With Obsidian running and the plugin enabled, run `node plugin/test-mcp.mjs` to run a quick MCP handshake and tool call.
 
-Both are valid. **B** is “MCP built into Obsidian”: the plugin *is* the MCP server. Cursor just needs a URL in `~/.cursor/mcp.json` (e.g. `http://localhost:27124/sse`). No subprocess to spawn; the plugin starts the server when the app loads.
-
-## Can Cursor Use a Local MCP Service in Obsidian?
-
-**Yes.** Cursor supports:
-
-1. **Stdio** — Cursor spawns the MCP server as a subprocess. That server would then talk *to* Obsidian (e.g. via REST). The server is not “inside” Obsidian.
-2. **SSE (Streamable HTTP)** — Cursor connects to a URL. A process that’s already running (e.g. an Obsidian plugin) can speak MCP over SSE on that URL.
-
-So a **local MCP service built into Obsidian** means: an Obsidian plugin that starts an HTTP server (or child process) that speaks MCP over SSE. Cursor’s config would look like:
-
-```json
-{
-  "mcpServers": {
-    "obsidian": {
-      "url": "http://localhost:27124/sse"
-    }
-  }
-}
-```
-
-When Obsidian is running with the plugin enabled, Cursor can call tools such as `rename_file`, `get_tags`, `get_backlinks` without running any extra process. When Obsidian is closed, those tools are simply unavailable (same as with the REST API today).
-
-## Recommended Direction
-
-1. **Extend Local REST API** (or fork) with `PATCH /vault/...` (rename) and `GET /tags` (and optionally backlinks/outgoing links). Keeps one well-known plugin as the HTTP surface.
-2. **Add an MCP layer** so Cursor gets tools instead of raw HTTP:
-   - **Option A:** Standalone MCP server (stdio) that Cursor spawns; it proxies to the extended Local REST API. Works from any Cursor window; Obsidian must be running and the REST API available.
-   - **Option B:** Obsidian plugin that runs an MCP-over-SSE server and uses the Obsidian API directly. No REST in the middle; Cursor points at the plugin’s URL. Slightly more work in the plugin; one less process.
-
-This repo can hold either or both: the extended REST API (fork or patch), the standalone MCP server, and/or the plugin that embeds MCP.
+**Tools exposed** (among others): `vault_get_name`, `vault_list_files`, `vault_list_markdown`, `file_read`, `file_write`, `file_rename` (with link updates), `file_delete`, `tags_list`, `tags_get_notes`, `backlinks_get`, `links_get_outgoing`, `metadata_get`, `search`, `active_file_get`, `commands_list`, `command_execute`.
 
 ## References
 
