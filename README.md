@@ -2,7 +2,7 @@
 
 Give Cursor programmatic access to Obsidian’s built-in functionality (rename-with-link-update, tag index, etc.) so the agent can use Obsidian as the source of truth instead of reimplementing logic in scripts.
 
-**Origin:** [Cursor Access to Obsidian Functionality](https://github.com/...) (Personal Library vault note 2026-02-09). This project expands on **Option 2** (extend Local REST API) and addresses the “how does Cursor talk to the API?” question via **MCP**.
+This project expands on **Option 2** (extend Local REST API) and addresses the “how does Cursor talk to the API?” question via **MCP**.
 
 ## Goals
 
@@ -71,4 +71,3 @@ This repo can hold either or both: the extended REST API (fork or patch), the st
 - [Obsidian API: FileManager.renameFile](https://docs.obsidian.md/Reference/TypeScript+API/FileManager/renameFile)
 - [Model Context Protocol – Transports](https://modelcontextprotocol.io/specification/draft/basic/transports) (stdio, SSE)
 - [Cursor – Model Context Protocol](https://docs.cursor.com/context/model-context-protocol)
-- Vault note: `Personal Library/2026/202602092010 - Cursor Access to Obsidian Functionality.md`

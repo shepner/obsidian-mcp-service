@@ -1,0 +1,11 @@
+---
+description: Keep this project self-contained; no cross-project links or edits
+globs: "**/*"
+alwaysApply: true
+---
+
+# Self-contained project
+
+- **Do not edit files outside this project** (e.g. Obsidian vault, other repos) unless the user explicitly asks.
+- **Do not link to or reference other projects** by path or URL. All documentation stays in this repo so the project can be moved or cloned independently.
+- Keep references to external, public resources only (e.g. Obsidian API docs, MCP spec, GitHub upstream).
