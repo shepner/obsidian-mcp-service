@@ -1,0 +1,19 @@
+node_modules/
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+*.tmp
+*.swp
+
+# Plugin build artifacts
+plugin/main.js
+plugin/main.js.map
+plugin/data.json
+
+# Cursor / editor artifacts
+.cursor/workspace/
+.vscode/
+.idea/
+
